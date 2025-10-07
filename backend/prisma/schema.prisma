@@ -1,0 +1,130 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum VehicleType {
+  TWO_WHEELER
+  FOUR_WHEELER
+}
+
+enum SlotType {
+  RESERVED
+  NON_RESERVED
+}
+
+enum SlotStatus {
+  AVAILABLE
+  OCCUPIED
+  MAINTENANCE
+}
+
+enum ParkingStatus {
+  ACTIVE
+  COMPLETED
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
+model Floor {
+  id        String   @id @default(cuid())
+  number    Int      @unique
+  name      String
+  slots     Slot[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("floors")
+}
+
+model Slot {
+  id           String      @id @default(cuid())
+  slotNumber   String
+  floor        Floor       @relation(fields: [floorId], references: [id], onDelete: Cascade)
+  floorId      String
+  vehicleType  VehicleType
+  slotType     SlotType
+  status       SlotStatus  @default(AVAILABLE)
+  reservedFor  String?
+  reservedEmail String?
+  parkings     Parking[]
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  @@unique([floorId, slotNumber])
+  @@index([status, slotType, vehicleType])
+  @@map("slots")
+}
+
+model Vehicle {
+  id             String    @id @default(cuid())
+  registrationNo String    @unique
+  vehicleType    VehicleType
+  ownerName      String
+  ownerEmail     String
+  ownerPhone     String?
+  parkings       Parking[]
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([registrationNo])
+  @@map("vehicles")
+}
+
+model Parking {
+  id              String        @id @default(cuid())
+  vehicle         Vehicle       @relation(fields: [vehicleId], references: [id])
+  vehicleId       String
+  slot            Slot          @relation(fields: [slotId], references: [id])
+  slotId          String
+  entryTime       DateTime      @default(now())
+  exitTime        DateTime?
+  status          ParkingStatus @default(ACTIVE)
+  duration        Int?
+  amount          Decimal?      @db.Decimal(10, 2)
+  payment         Payment?
+  isReservedSlot  Boolean       @default(false)
+  violationNotified Boolean     @default(false)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([status, entryTime])
+  @@index([vehicleId])
+  @@map("parkings")
+}
+
+model Payment {
+  id              String        @id @default(cuid())
+  parking         Parking       @relation(fields: [parkingId], references: [id])
+  parkingId       String        @unique
+  amount          Decimal       @db.Decimal(10, 2)
+  status          PaymentStatus @default(PENDING)
+  razorpayOrderId String?
+  razorpayPaymentId String?
+  paymentMethod   String?
+  paidAt          DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([status])
+  @@map("payments")
+}
+
+model Settings {
+  id                    String   @id @default(cuid())
+  key                   String   @unique
+  value                 String
+  description           String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  @@map("settings")
+}
